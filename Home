@@ -1,0 +1,1388 @@
+import { useState } from "react";
+
+const COLORS = {
+  primary: "#1B4F8A",
+  primaryLight: "#2E75B6",
+  primaryXLight: "#EBF5FB",
+  accent: "#F39C12",
+  accentLight: "#FEF9E7",
+  success: "#27AE60",
+  successLight: "#EAFAF1",
+  danger: "#E74C3C",
+  dangerLight: "#FDEDEC",
+  bg: "#F4F7FC",
+  white: "#FFFFFF",
+  text: "#1A1A2E",
+  textMuted: "#7F8C8D",
+  border: "#D5E3F0",
+};
+
+// ─── Mock Data ───────────────────────────────────────────────────────────────
+
+const USERS = {
+  teacher1: { id: "T001", name: "أ. مصطفى", role: "teacher", password: "1234" },
+  student1: { id: "S001", name: "أحمد محمد", role: "student", password: "1234" },
+  student2: { id: "S002", name: "سارة علي", role: "student", password: "1234" },
+};
+
+const HOMEWORKS = [
+  {
+    id: 1, type: "recording", title: "نطق حرف TH",
+    script: "The thirty-three thieves thought that they thrilled the throne throughout Thursday.",
+    deadline: "2026-06-20", teacherName: "أ. مصطفى",
+    status: { S001: "submitted", S002: "pending" },
+    aiReport: {
+      S001: {
+        pronunciation: 72, fluency: 80, accuracy: 78, overall: 77,
+        suggestions: ["انتبه لنطق حرف TH في كلمة 'the'", "زود سرعة القراءة قليلاً", "ممتاز في الـ rhythm العام"]
+      }
+    }
+  },
+  {
+    id: 2, type: "mcq", title: "اختبار Present Simple",
+    deadline: "2026-06-18", teacherName: "أ. مصطفى",
+    questions: [
+      { q: "She ___ to school every day.", options: ["go", "goes", "going", "gone"], correct: 1 },
+      { q: "They ___ football on Fridays.", options: ["plays", "play", "playing", "played"], correct: 1 },
+      { q: "He ___ not like coffee.", options: ["do", "does", "is", "are"], correct: 1 },
+      { q: "I ___ English every morning.", options: ["study", "studies", "studying", "studied"], correct: 0 },
+    ],
+    status: { S001: "graded", S002: "pending" },
+    results: { S001: { score: 3, total: 4, answers: [1, 1, 1, 0] } }
+  },
+];
+
+const VOCABULARY = [
+  {
+    id: 1, title: "أسبوع 1 — وصف الشخصية", teacherName: "أ. مصطفى",
+    words: [
+      { en: "Ambitious", ar: "طموح", ex: "She is an ambitious student." },
+      { en: "Reliable", ar: "موثوق", ex: "He is a very reliable person." },
+      { en: "Generous", ar: "كريم", ex: "They are generous with their time." },
+      { en: "Stubborn", ar: "عنيد", ex: "Don't be too stubborn to ask for help." },
+    ]
+  }
+];
+
+const LIBRARY = [
+  { id: 1, type: "pdf", title: "Grammar Notes — Present Tenses", size: "1.2 MB", uploadedBy: "أ. مصطفى" },
+  { id: 2, type: "video", title: "Pronunciation: TH sounds", size: "12 MB", uploadedBy: "أ. مصطفى" },
+  { id: 3, type: "pdf", title: "Vocabulary Worksheet — Unit 3", size: "800 KB", uploadedBy: "أ. مصطفى" },
+];
+
+const SESSIONS = [
+  { id: 1, title: "محاضرة Present Perfect", date: "2026-06-15", time: "05:00 م", duration: "60 دقيقة", status: "upcoming" },
+  { id: 2, title: "مراجعة عامة للـ Tenses", date: "2026-06-10", time: "05:00 م", duration: "60 دقيقة", status: "recorded" },
+];
+
+const NOTIFICATIONS = {
+  S001: [
+    { id: 1, text: "تم رفع تقرير الـ AI لواجب نطق حرف TH", time: "منذ ساعة", read: false, icon: "🤖" },
+    { id: 2, text: "واجب جديد: اختبار Present Simple", time: "منذ 3 ساعات", read: true, icon: "📝" },
+    { id: 3, text: "محاضرة أونلاين غداً الساعة 5 م", time: "أمس", read: true, icon: "🎥" },
+  ],
+  T001: [
+    { id: 1, text: "أحمد محمد سلّم تسجيل نطق TH — التقرير جاهز", time: "منذ ساعة", read: false, icon: "🤖" },
+    { id: 2, text: "سارة علي لم تسلّم واجب MCQ بعد", time: "منذ 5 ساعات", read: true, icon: "⚠️" },
+  ]
+};
+
+const CHAT = [
+  { id: 1, from: "T001", text: "أهلاً أحمد، شفت تقرير الـ AI؟", time: "10:30 ص" },
+  { id: 2, from: "S001", text: "أيوه أستاذ، هحاول أتحسن في الـ TH", time: "10:35 ص" },
+  { id: 3, from: "T001", text: "ممتاز، الـ fluency بتاعك كويسة جداً 💪", time: "10:36 ص" },
+];
+
+const CLASSES = [
+  {
+    id: 1,
+    name: "Intermediate A",
+    level: "Intermediate",
+    time: "السبت والاثنين 5 م",
+    students: ["S001", "S002"],
+    color: "#1B4F8A",
+  },
+  {
+    id: 2,
+    name: "Beginner B",
+    level: "Beginner",
+    time: "الأحد والثلاثاء 6 م",
+    students: ["S002"],
+    color: "#8E44AD",
+  },
+];
+
+const STUDENT_CHATS = {
+  S001: [
+    { id: 1, from: "T001", text: "أهلاً أحمد، شفت تقرير الـ AI؟", time: "10:30 ص" },
+    { id: 2, from: "S001", text: "أيوه أستاذ، هحاول أتحسن في الـ TH", time: "10:35 ص" },
+    { id: 3, from: "T001", text: "ممتاز، الـ fluency بتاعك كويسة جداً 💪", time: "10:36 ص" },
+  ],
+  S002: [
+    { id: 1, from: "T001", text: "أهلاً سارة، سلّمي الواجب بكره آخر موعد", time: "أمس" },
+  ],
+};
+
+// ─── Reusable Components ──────────────────────────────────────────────────────
+
+function Badge({ children, color = COLORS.primary, bg }) {
+  return (
+    <span style={{
+      background: bg || color + "22",
+      color,
+      padding: "2px 10px",
+      borderRadius: 20,
+      fontSize: 12,
+      fontWeight: 700,
+    }}>{children}</span>
+  );
+}
+
+function Card({ children, style = {} }) {
+  return (
+    <div style={{
+      background: COLORS.white,
+      borderRadius: 16,
+      padding: "16px 20px",
+      boxShadow: "0 2px 12px rgba(27,79,138,0.08)",
+      marginBottom: 14,
+      ...style
+    }}>{children}</div>
+  );
+}
+
+function Btn({ children, onClick, style = {}, variant = "primary", small }) {
+  const variants = {
+    primary: { background: COLORS.primary, color: "#fff" },
+    outline: { background: "transparent", color: COLORS.primary, border: `1.5px solid ${COLORS.primary}` },
+    success: { background: COLORS.success, color: "#fff" },
+    danger: { background: COLORS.danger, color: "#fff" },
+    accent: { background: COLORS.accent, color: "#fff" },
+  };
+  return (
+    <button onClick={onClick} style={{
+      ...variants[variant],
+      padding: small ? "6px 14px" : "10px 20px",
+      borderRadius: 10,
+      border: "none",
+      fontWeight: 700,
+      fontSize: small ? 13 : 15,
+      cursor: "pointer",
+      fontFamily: "inherit",
+      ...style
+    }}>{children}</button>
+  );
+}
+
+function ProgressBar({ value, color = COLORS.primary }) {
+  return (
+    <div style={{ background: "#E8EEF5", borderRadius: 10, height: 8, overflow: "hidden" }}>
+      <div style={{ width: `${value}%`, background: color, height: "100%", borderRadius: 10, transition: "width 0.6s" }} />
+    </div>
+  );
+}
+
+function TopBar({ title, onBack, rightEl }) {
+  return (
+    <div style={{
+      background: COLORS.primary,
+      color: "#fff",
+      padding: "14px 18px",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "space-between",
+      position: "sticky",
+      top: 0,
+      zIndex: 100,
+    }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        {onBack && (
+          <button onClick={onBack} style={{ background: "none", border: "none", color: "#fff", fontSize: 20, cursor: "pointer" }}>←</button>
+        )}
+        <span style={{ fontWeight: 800, fontSize: 17 }}>{title}</span>
+      </div>
+      {rightEl}
+    </div>
+  );
+}
+
+// ─── Login Screen ─────────────────────────────────────────────────────────────
+
+function LoginScreen({ onLogin }) {
+  const [id, setId] = useState("");
+  const [pass, setPass] = useState("");
+  const [err, setErr] = useState("");
+
+  const handle = () => {
+    const user = Object.values(USERS).find(u => u.id === id && u.password === pass);
+    if (user) onLogin(user);
+    else setErr("ID أو كلمة السر غلط");
+  };
+
+  return (
+    <div style={{
+      minHeight: "100vh",
+      background: `linear-gradient(135deg, ${COLORS.primary} 0%, ${COLORS.primaryLight} 100%)`,
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      fontFamily: "'Segoe UI', Tahoma, sans-serif",
+      direction: "rtl",
+    }}>
+      <div style={{ background: "#fff", borderRadius: 24, padding: "40px 32px", width: 340, boxShadow: "0 20px 60px rgba(0,0,0,0.2)" }}>
+        <div style={{ textAlign: "center", marginBottom: 28 }}>
+          <div style={{ fontSize: 48, marginBottom: 8 }}>🎓</div>
+          <div style={{ fontSize: 22, fontWeight: 900, color: COLORS.primary }}>True Step Academy</div>
+          <div style={{ fontSize: 14, color: COLORS.textMuted, marginTop: 4 }}>سجّل الدخول لحسابك</div>
+        </div>
+        <div style={{ marginBottom: 14 }}>
+          <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6, color: COLORS.text }}>الـ ID</div>
+          <input value={id} onChange={e => setId(e.target.value)} placeholder="مثال: T001 أو S001"
+            style={{ width: "100%", padding: "10px 14px", border: `1.5px solid ${COLORS.border}`, borderRadius: 10, fontSize: 15, fontFamily: "inherit", boxSizing: "border-box", direction: "ltr" }} />
+        </div>
+        <div style={{ marginBottom: 20 }}>
+          <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6, color: COLORS.text }}>كلمة السر</div>
+          <input type="password" value={pass} onChange={e => setPass(e.target.value)} placeholder="••••••"
+            style={{ width: "100%", padding: "10px 14px", border: `1.5px solid ${COLORS.border}`, borderRadius: 10, fontSize: 15, fontFamily: "inherit", boxSizing: "border-box" }} />
+        </div>
+        {err && <div style={{ color: COLORS.danger, fontSize: 13, marginBottom: 12, textAlign: "center" }}>{err}</div>}
+        <Btn onClick={handle} style={{ width: "100%" }}>دخول</Btn>
+        <div style={{ marginTop: 16, padding: "12px", background: COLORS.primaryXLight, borderRadius: 10, fontSize: 12, color: COLORS.textMuted }}>
+          <div style={{ fontWeight: 700, marginBottom: 4 }}>للتجربة:</div>
+          <div>مدرس: T001 / 1234</div>
+          <div>طالب: S001 / 1234</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── AI Report Modal ──────────────────────────────────────────────────────────
+
+function AIReportModal({ report, onClose }) {
+  const scoreColor = s => s >= 80 ? COLORS.success : s >= 60 ? COLORS.accent : COLORS.danger;
+  return (
+    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", zIndex: 999, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
+      <div style={{ background: "#fff", borderRadius: 20, width: "100%", maxWidth: 400, padding: 24, maxHeight: "80vh", overflowY: "auto" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+          <span style={{ fontWeight: 800, fontSize: 17, color: COLORS.primary }}>🤖 تقرير الـ AI</span>
+          <button onClick={onClose} style={{ background: "none", border: "none", fontSize: 22, cursor: "pointer", color: COLORS.textMuted }}>✕</button>
+        </div>
+
+        {[
+          { label: "النطق", key: "pronunciation" },
+          { label: "الطلاقة", key: "fluency" },
+          { label: "الدقة", key: "accuracy" },
+        ].map(({ label, key }) => (
+          <div key={key} style={{ marginBottom: 14 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
+              <span style={{ fontSize: 14, fontWeight: 600 }}>{label}</span>
+              <span style={{ fontWeight: 800, color: scoreColor(report[key]) }}>{report[key]}%</span>
+            </div>
+            <ProgressBar value={report[key]} color={scoreColor(report[key])} />
+          </div>
+        ))}
+
+        <div style={{ background: COLORS.primaryXLight, borderRadius: 12, padding: "12px 16px", marginBottom: 16 }}>
+          <div style={{ fontSize: 13, fontWeight: 700, color: COLORS.primary, marginBottom: 4 }}>التقييم الإجمالي</div>
+          <div style={{ fontSize: 32, fontWeight: 900, color: scoreColor(report.overall) }}>{report.overall}<span style={{ fontSize: 16 }}>/100</span></div>
+        </div>
+
+        <div>
+          <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 8, color: COLORS.text }}>ملاحظات للتحسين:</div>
+          {report.suggestions.map((s, i) => (
+            <div key={i} style={{ display: "flex", gap: 8, marginBottom: 6, fontSize: 13, color: COLORS.text }}>
+              <span>💡</span><span>{s}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Student App ─────────────────────────────────────────────────────────────
+
+function StudentApp({ user, onLogout }) {
+  const [tab, setTab] = useState("home");
+  const [screen, setScreen] = useState(null);
+  const [screenData, setScreenData] = useState(null);
+  const notifs = NOTIFICATIONS[user.id] || [];
+  const unread = notifs.filter(n => !n.read).length;
+
+  const tabs = [
+    { id: "home", icon: "🏠", label: "الرئيسية" },
+    { id: "homework", icon: "📝", label: "الواجبات" },
+    { id: "library", icon: "📚", label: "المكتبة" },
+    { id: "vocab", icon: "🔤", label: "الكلمات" },
+    { id: "chat", icon: "💬", label: "المحادثة" },
+  ];
+
+  const openScreen = (name, data) => { setScreen(name); setScreenData(data); };
+  const goBack = () => { setScreen(null); setScreenData(null); };
+
+  if (screen === "recording") return <RecordingScreen hw={screenData} onBack={goBack} userId={user.id} />;
+  if (screen === "mcq") return <MCQScreen hw={screenData} onBack={goBack} userId={user.id} />;
+  if (screen === "session") return <LiveSessionScreen session={screenData} onBack={goBack} />;
+  if (screen === "flashcards") return <FlashcardScreen vocab={screenData} onBack={goBack} />;
+
+  return (
+    <div style={{ maxWidth: 430, margin: "0 auto", minHeight: "100vh", background: COLORS.bg, fontFamily: "'Segoe UI', Tahoma, sans-serif", direction: "rtl", position: "relative", paddingBottom: 70 }}>
+      {tab === "home" && <StudentHome user={user} notifs={notifs} unread={unread} onLogout={onLogout} onOpenSession={(s) => openScreen("session", s)} />}
+      {tab === "homework" && <HomeworkList homeworks={HOMEWORKS} userId={user.id} onOpen={(hw) => openScreen(hw.type, hw)} />}
+      {tab === "library" && <LibraryScreen />}
+      {tab === "vocab" && <VocabScreen onOpen={(v) => openScreen("flashcards", v)} />}
+      {tab === "chat" && <ChatScreen userId={user.id} />}
+
+      <div style={{
+        position: "fixed", bottom: 0, left: "50%", transform: "translateX(-50%)",
+        width: "100%", maxWidth: 430,
+        background: "#fff", borderTop: `1px solid ${COLORS.border}`,
+        display: "flex", zIndex: 50,
+      }}>
+        {tabs.map(t => (
+          <button key={t.id} onClick={() => setTab(t.id)} style={{
+            flex: 1, padding: "10px 4px", border: "none", background: "none", cursor: "pointer",
+            display: "flex", flexDirection: "column", alignItems: "center", gap: 2,
+            color: tab === t.id ? COLORS.primary : COLORS.textMuted,
+            borderTop: tab === t.id ? `3px solid ${COLORS.primary}` : "3px solid transparent",
+          }}>
+            <span style={{ fontSize: 20 }}>{t.icon}</span>
+            <span style={{ fontSize: 10, fontWeight: 700 }}>{t.label}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function StudentHome({ user, notifs, unread, onLogout, onOpenSession }) {
+  return (
+    <div>
+      <div style={{ background: `linear-gradient(135deg, ${COLORS.primary}, ${COLORS.primaryLight})`, padding: "20px 18px 30px", color: "#fff" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div>
+            <div style={{ fontSize: 13, opacity: 0.8 }}>أهلاً بك 👋</div>
+            <div style={{ fontSize: 20, fontWeight: 800 }}>{user.name}</div>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <div style={{ position: "relative" }}>
+              <span style={{ fontSize: 24 }}>🔔</span>
+              {unread > 0 && <span style={{ position: "absolute", top: -4, right: -4, background: COLORS.danger, color: "#fff", borderRadius: 10, fontSize: 10, padding: "1px 5px", fontWeight: 800 }}>{unread}</span>}
+            </div>
+            <button onClick={onLogout} style={{ background: "rgba(255,255,255,0.2)", border: "none", color: "#fff", padding: "4px 10px", borderRadius: 8, cursor: "pointer", fontSize: 12 }}>خروج</button>
+          </div>
+        </div>
+      </div>
+
+      <div style={{ padding: "16px 14px", marginTop: -16 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 16 }}>
+          {[
+            { icon: "📝", label: "واجبات قيد الانتظار", val: "2", color: COLORS.primary },
+            { icon: "🤖", label: "تقارير AI جديدة", val: "1", color: COLORS.accent },
+            { icon: "🎥", label: "محاضرات قادمة", val: "1", color: COLORS.success },
+            { icon: "🔤", label: "مجموعات كلمات", val: "1", color: "#8E44AD" },
+          ].map((s, i) => (
+            <Card key={i} style={{ marginBottom: 0, textAlign: "center" }}>
+              <div style={{ fontSize: 28 }}>{s.icon}</div>
+              <div style={{ fontSize: 24, fontWeight: 900, color: s.color }}>{s.val}</div>
+              <div style={{ fontSize: 11, color: COLORS.textMuted }}>{s.label}</div>
+            </Card>
+          ))}
+        </div>
+
+        <Card>
+          <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 12, color: COLORS.primary }}>🎥 المحاضرات الأونلاين</div>
+          {SESSIONS.map(s => (
+            <div key={s.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 0", borderBottom: `1px solid ${COLORS.border}` }}>
+              <div>
+                <div style={{ fontWeight: 700, fontSize: 14 }}>{s.title}</div>
+                <div style={{ fontSize: 12, color: COLORS.textMuted }}>{s.date} • {s.time} • {s.duration}</div>
+              </div>
+              <Btn small variant={s.status === "upcoming" ? "primary" : "outline"} onClick={() => onOpenSession(s)}>
+                {s.status === "upcoming" ? "انضم" : "شاهد"}
+              </Btn>
+            </div>
+          ))}
+        </Card>
+
+        <Card style={{ cursor: "pointer", background: COLORS.primaryXLight }} onClick={() => onOpenClass && onOpenClass(CLASSES[0])}>
+          <div style={{ fontWeight: 800, fontSize: 15, color: COLORS.primary, marginBottom: 10 }}>🎓 فصولي</div>
+          {CLASSES.map(cls => (
+            <div key={cls.id} onClick={(e) => { e.stopPropagation(); onOpenClass && onOpenClass(cls); }}
+              style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "9px 12px", borderRadius: 10, marginBottom: 8, background: "#fff", cursor: "pointer", border: `1.5px solid ${cls.color}22` }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <div style={{ width: 10, height: 10, borderRadius: "50%", background: cls.color }} />
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 14 }}>{cls.name}</div>
+                  <div style={{ fontSize: 11, color: COLORS.textMuted }}>{cls.students.length} طلاب • {cls.time}</div>
+                </div>
+              </div>
+              <span style={{ color: cls.color, fontSize: 13, fontWeight: 700 }}>←</span>
+            </div>
+          ))}
+        </Card>
+
+        <Card>
+          <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 10, color: COLORS.primary }}>🔔 الإشعارات</div>
+          {notifs.map(n => (
+            <div key={n.id} style={{ display: "flex", gap: 10, padding: "8px 0", borderBottom: `1px solid ${COLORS.border}`, opacity: n.read ? 0.6 : 1 }}>
+              <span style={{ fontSize: 20 }}>{n.icon}</span>
+              <div>
+                <div style={{ fontSize: 13, fontWeight: n.read ? 400 : 700 }}>{n.text}</div>
+                <div style={{ fontSize: 11, color: COLORS.textMuted }}>{n.time}</div>
+              </div>
+              {!n.read && <div style={{ marginRight: "auto", width: 8, height: 8, borderRadius: "50%", background: COLORS.primary, marginTop: 4 }} />}
+            </div>
+          ))}
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+function HomeworkList({ homeworks, userId, onOpen }) {
+  return (
+    <div>
+      <TopBar title="الواجبات" />
+      <div style={{ padding: "14px" }}>
+        {homeworks.map(hw => {
+          const st = hw.status[userId] || "pending";
+          const statusMap = { pending: { label: "لم يُسلَّم", color: COLORS.danger }, submitted: { label: "تم التسليم", color: COLORS.accent }, graded: { label: "تم التصحيح", color: COLORS.success } };
+          const s = statusMap[st];
+          return (
+            <Card key={hw.id}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 8 }}>
+                <div>
+                  <Badge color={hw.type === "recording" ? COLORS.primary : "#8E44AD"}>{hw.type === "recording" ? "🎙️ تسجيل" : "📋 اختيار من متعدد"}</Badge>
+                  <div style={{ fontWeight: 800, fontSize: 16, marginTop: 6 }}>{hw.title}</div>
+                  <div style={{ fontSize: 12, color: COLORS.textMuted }}>الموعد النهائي: {hw.deadline}</div>
+                </div>
+                <Badge color={s.color}>{s.label}</Badge>
+              </div>
+
+              {st === "submitted" && hw.type === "recording" && hw.aiReport?.[userId] && (
+                <div style={{ background: COLORS.accentLight, borderRadius: 10, padding: "8px 12px", marginBottom: 10 }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: COLORS.accent }}>🤖 تقرير الـ AI جاهز</div>
+                  <div style={{ fontSize: 13 }}>التقييم الإجمالي: <strong>{hw.aiReport[userId].overall}/100</strong></div>
+                </div>
+              )}
+              {st === "graded" && hw.type === "mcq" && hw.results?.[userId] && (
+                <div style={{ background: COLORS.successLight, borderRadius: 10, padding: "8px 12px", marginBottom: 10 }}>
+                  <div style={{ fontSize: 13 }}>نتيجتك: <strong style={{ color: COLORS.success }}>{hw.results[userId].score}/{hw.results[userId].total}</strong></div>
+                </div>
+              )}
+
+              <Btn small onClick={() => onOpen(hw)} style={{ marginTop: 4 }}>
+                {st === "pending" ? "افتح الواجب" : "عرض التفاصيل"}
+              </Btn>
+            </Card>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function RecordingScreen({ hw, onBack, userId }) {
+  const [recording, setRecording] = useState(false);
+  const [recorded, setRecorded] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [showReport, setShowReport] = useState(false);
+  const [seconds, setSeconds] = useState(0);
+  const report = hw.aiReport?.[userId];
+
+  const startRec = () => {
+    setRecording(true);
+    setSeconds(0);
+    const interval = setInterval(() => setSeconds(s => {
+      if (s >= 15) { clearInterval(interval); setRecording(false); setRecorded(true); return s; }
+      return s + 1;
+    }), 1000);
+  };
+
+  return (
+    <div style={{ maxWidth: 430, margin: "0 auto", minHeight: "100vh", background: COLORS.bg, fontFamily: "'Segoe UI', Tahoma, sans-serif", direction: "rtl" }}>
+      <TopBar title={hw.title} onBack={onBack} />
+      {showReport && report && <AIReportModal report={report} onClose={() => setShowReport(false)} />}
+      <div style={{ padding: 16 }}>
+        <Card>
+          <div style={{ fontWeight: 700, fontSize: 14, color: COLORS.textMuted, marginBottom: 8 }}>📄 النص المطلوب قراءته:</div>
+          <div style={{ fontSize: 15, lineHeight: 1.8, background: COLORS.primaryXLight, padding: 14, borderRadius: 10, fontStyle: "italic", direction: "ltr", textAlign: "left" }}>
+            "{hw.script}"
+          </div>
+        </Card>
+
+        <Card style={{ textAlign: "center" }}>
+          <div style={{ fontSize: 14, fontWeight: 700, color: COLORS.textMuted, marginBottom: 16 }}>🎙️ التسجيل</div>
+          <div style={{
+            width: 100, height: 100, borderRadius: "50%", margin: "0 auto 16px",
+            background: recording ? COLORS.danger : recorded ? COLORS.success : COLORS.primary,
+            display: "flex", alignItems: "center", justifyContent: "center", fontSize: 36,
+            boxShadow: recording ? `0 0 0 12px ${COLORS.danger}33` : "none",
+            transition: "all 0.3s",
+          }}>
+            {recording ? "⏺" : recorded ? "✅" : "🎙️"}
+          </div>
+          {recording && <div style={{ color: COLORS.danger, fontWeight: 800, marginBottom: 12 }}>جارٍ التسجيل... {seconds}ث</div>}
+          {recorded && !submitted && <div style={{ color: COLORS.success, fontWeight: 800, marginBottom: 12 }}>تم التسجيل ✓</div>}
+
+          <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
+            {!recorded && !recording && <Btn onClick={startRec}>ابدأ التسجيل</Btn>}
+            {recording && <Btn variant="danger" onClick={() => { setRecording(false); setRecorded(true); }}>إيقاف</Btn>}
+            {recorded && !submitted && (
+              <>
+                <Btn variant="outline" onClick={() => setRecorded(false)}>إعادة التسجيل</Btn>
+                <Btn variant="success" onClick={() => setSubmitted(true)}>تسليم 📤</Btn>
+              </>
+            )}
+          </div>
+        </Card>
+
+        {submitted && (
+          <Card style={{ textAlign: "center", background: COLORS.successLight }}>
+            <div style={{ fontSize: 32, marginBottom: 8 }}>✅</div>
+            <div style={{ fontWeight: 800, color: COLORS.success, marginBottom: 4 }}>تم التسليم بنجاح!</div>
+            <div style={{ fontSize: 13, color: COLORS.textMuted, marginBottom: 12 }}>الـ AI بتحلل تسجيلك دلوقتي...</div>
+            {report && <Btn onClick={() => setShowReport(true)}>🤖 عرض تقرير الـ AI</Btn>}
+          </Card>
+        )}
+
+        {!submitted && hw.status[userId] === "submitted" && report && (
+          <Card>
+            <Btn onClick={() => setShowReport(true)} style={{ width: "100%" }}>🤖 عرض تقرير الـ AI السابق</Btn>
+          </Card>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function MCQScreen({ hw, onBack, userId }) {
+  const [answers, setAnswers] = useState({});
+  const [submitted, setSubmitted] = useState(false);
+  const prev = hw.results?.[userId];
+
+  const score = Object.entries(answers).filter(([i, a]) => hw.questions[i].correct === a).length;
+
+  return (
+    <div style={{ maxWidth: 430, margin: "0 auto", minHeight: "100vh", background: COLORS.bg, fontFamily: "'Segoe UI', Tahoma, sans-serif", direction: "rtl" }}>
+      <TopBar title={hw.title} onBack={onBack} />
+      <div style={{ padding: 16 }}>
+        {(submitted || prev) && (
+          <Card style={{ textAlign: "center", background: COLORS.successLight, marginBottom: 16 }}>
+            <div style={{ fontSize: 32, fontWeight: 900, color: COLORS.success }}>{prev ? prev.score : score}/{hw.questions.length}</div>
+            <div style={{ fontWeight: 700, color: COLORS.success }}>نتيجتك</div>
+          </Card>
+        )}
+        {hw.questions.map((q, qi) => {
+          const userAns = prev ? prev.answers[qi] : answers[qi];
+          const isCorrect = userAns === q.correct;
+          return (
+            <Card key={qi}>
+              <div style={{ fontWeight: 700, marginBottom: 12, direction: "ltr", textAlign: "left" }}>
+                {qi + 1}. {q.q}
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+                {q.options.map((opt, oi) => {
+                  const selected = userAns === oi;
+                  const correct = oi === q.correct;
+                  let bg = "#F0F0F0", color = COLORS.text, border = "none";
+                  if (submitted || prev) {
+                    if (correct) { bg = COLORS.successLight; color = COLORS.success; border = `2px solid ${COLORS.success}`; }
+                    else if (selected && !correct) { bg = COLORS.dangerLight; color = COLORS.danger; border = `2px solid ${COLORS.danger}`; }
+                  } else if (selected) {
+                    bg = COLORS.primaryXLight; color = COLORS.primary; border = `2px solid ${COLORS.primary}`;
+                  }
+                  return (
+                    <button key={oi} disabled={submitted || !!prev}
+                      onClick={() => setAnswers(a => ({ ...a, [qi]: oi }))}
+                      style={{ padding: "10px 8px", borderRadius: 10, background: bg, color, border, cursor: submitted || prev ? "default" : "pointer", fontSize: 13, fontFamily: "inherit", direction: "ltr" }}>
+                      {opt}
+                    </button>
+                  );
+                })}
+              </div>
+            </Card>
+          );
+        })}
+        {!submitted && !prev && (
+          <Btn onClick={() => setSubmitted(true)} style={{ width: "100%" }} variant="success">
+            تسليم الإجابات ✓
+          </Btn>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function LibraryScreen() {
+  const icons = { pdf: "📄", video: "🎥", audio: "🎵" };
+  return (
+    <div>
+      <TopBar title="المكتبة التعليمية" />
+      <div style={{ padding: 14 }}>
+        {LIBRARY.map(item => (
+          <Card key={item.id}>
+            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+              <div style={{ fontSize: 36 }}>{icons[item.type]}</div>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontWeight: 700 }}>{item.title}</div>
+                <div style={{ fontSize: 12, color: COLORS.textMuted }}>{item.uploadedBy} • {item.size}</div>
+              </div>
+              <Btn small variant="outline">فتح</Btn>
+            </div>
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function VocabScreen({ onOpen }) {
+  return (
+    <div>
+      <TopBar title="مجموعات المفردات" />
+      <div style={{ padding: 14 }}>
+        {VOCABULARY.map(v => (
+          <Card key={v.id}>
+            <div style={{ fontWeight: 800, fontSize: 16, marginBottom: 4 }}>{v.title}</div>
+            <div style={{ fontSize: 13, color: COLORS.textMuted, marginBottom: 12 }}>{v.words.length} كلمات • {v.teacherName}</div>
+            <Btn small onClick={() => onOpen(v)}>ابدأ الفلاشكاردز 🃏</Btn>
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function FlashcardScreen({ vocab, onBack }) {
+  const [idx, setIdx] = useState(0);
+  const [flipped, setFlipped] = useState(false);
+  const word = vocab.words[idx];
+
+  return (
+    <div style={{ maxWidth: 430, margin: "0 auto", minHeight: "100vh", background: COLORS.bg, fontFamily: "'Segoe UI', Tahoma, sans-serif", direction: "rtl" }}>
+      <TopBar title={vocab.title} onBack={onBack} />
+      <div style={{ padding: 20, textAlign: "center" }}>
+        <div style={{ fontSize: 13, color: COLORS.textMuted, marginBottom: 20 }}>{idx + 1} / {vocab.words.length}</div>
+        <div onClick={() => setFlipped(f => !f)} style={{
+          background: flipped ? COLORS.primary : "#fff",
+          color: flipped ? "#fff" : COLORS.text,
+          borderRadius: 20, padding: "50px 30px", minHeight: 160,
+          boxShadow: "0 8px 30px rgba(27,79,138,0.15)",
+          cursor: "pointer", transition: "all 0.3s", marginBottom: 20,
+          display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
+        }}>
+          {!flipped ? (
+            <>
+              <div style={{ fontSize: 36, fontWeight: 900, direction: "ltr" }}>{word.en}</div>
+              <div style={{ fontSize: 13, opacity: 0.6, marginTop: 8 }}>اضغط للترجمة</div>
+            </>
+          ) : (
+            <>
+              <div style={{ fontSize: 28, fontWeight: 800 }}>{word.ar}</div>
+              <div style={{ fontSize: 14, opacity: 0.8, marginTop: 12, direction: "ltr" }}>{word.ex}</div>
+            </>
+          )}
+        </div>
+        <div style={{ display: "flex", gap: 12, justifyContent: "center" }}>
+          <Btn variant="outline" onClick={() => { setIdx(i => Math.max(0, i - 1)); setFlipped(false); }}>السابق ←</Btn>
+          <Btn onClick={() => { setIdx(i => Math.min(vocab.words.length - 1, i + 1)); setFlipped(false); }}>→ التالي</Btn>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function LiveSessionScreen({ session, onBack }) {
+  const [joined, setJoined] = useState(false);
+  const [micOn, setMicOn] = useState(true);
+  const [camOn, setCamOn] = useState(true);
+  const [handRaised, setHandRaised] = useState(false);
+  const [chatMsg, setChatMsg] = useState("");
+  const [chatMsgs, setChatMsgs] = useState([{ from: "أ. مصطفى", text: "أهلاً بكم في المحاضرة!" }]);
+
+  if (!joined) {
+    return (
+      <div style={{ maxWidth: 430, margin: "0 auto", minHeight: "100vh", background: COLORS.bg, fontFamily: "'Segoe UI', Tahoma, sans-serif", direction: "rtl" }}>
+        <TopBar title="محاضرة أونلاين" onBack={onBack} />
+        <div style={{ padding: 24, textAlign: "center" }}>
+          <div style={{ fontSize: 64, marginBottom: 16 }}>🎥</div>
+          <div style={{ fontWeight: 800, fontSize: 20, marginBottom: 8 }}>{session.title}</div>
+          <div style={{ color: COLORS.textMuted, marginBottom: 24 }}>{session.date} • {session.time}</div>
+          <Card>
+            <div style={{ fontSize: 13, color: COLORS.textMuted, marginBottom: 16 }}>تأكد من:</div>
+            {["الميكروفون شغال ✅", "الكاميرا شغالة ✅", "الإنترنت كويس ✅"].map((c, i) => (
+              <div key={i} style={{ padding: "6px 0", fontWeight: 600 }}>{c}</div>
+            ))}
+          </Card>
+          <Btn onClick={() => setJoined(true)} style={{ width: "100%", padding: "14px" }}>انضم للمحاضرة 🚀</Btn>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ maxWidth: 430, margin: "0 auto", minHeight: "100vh", background: "#1A1A2E", fontFamily: "'Segoe UI', Tahoma, sans-serif", direction: "rtl", display: "flex", flexDirection: "column" }}>
+      <div style={{ background: "#0D0D1A", padding: "12px 16px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <span style={{ color: "#fff", fontWeight: 800 }}>🔴 {session.title}</span>
+        <Btn small variant="danger" onClick={onBack}>مغادرة</Btn>
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, padding: 12, flex: 1 }}>
+        {[{ name: "أ. مصطفى", emoji: "👨‍🏫", speaking: true }, { name: "أنت", emoji: "👤", speaking: false }].map((p, i) => (
+          <div key={i} style={{ background: "#2C2C54", borderRadius: 12, padding: 20, textAlign: "center", border: p.speaking ? `2px solid ${COLORS.success}` : "2px solid transparent" }}>
+            <div style={{ fontSize: 40, marginBottom: 8 }}>{p.emoji}</div>
+            <div style={{ color: "#fff", fontSize: 13, fontWeight: 700 }}>{p.name}</div>
+            {p.speaking && <div style={{ color: COLORS.success, fontSize: 11 }}>🎤 يتكلم</div>}
+          </div>
+        ))}
+      </div>
+
+      <div style={{ background: "#0D0D1A", padding: 10, maxHeight: 120, overflowY: "auto" }}>
+        {chatMsgs.map((m, i) => (
+          <div key={i} style={{ color: "#ccc", fontSize: 12, padding: "3px 0" }}>
+            <strong style={{ color: COLORS.accent }}>{m.from}: </strong>{m.text}
+          </div>
+        ))}
+      </div>
+
+      <div style={{ background: "#0D0D1A", padding: "10px 12px", display: "flex", gap: 8 }}>
+        <input value={chatMsg} onChange={e => setChatMsg(e.target.value)}
+          placeholder="رسالة..."
+          style={{ flex: 1, padding: "8px 12px", borderRadius: 20, border: "none", background: "#2C2C54", color: "#fff", fontSize: 13, fontFamily: "inherit" }} />
+        <Btn small onClick={() => { if (chatMsg) { setChatMsgs(m => [...m, { from: "أنت", text: chatMsg }]); setChatMsg(""); } }}>إرسال</Btn>
+      </div>
+
+      <div style={{ background: "#111", padding: "12px 16px", display: "flex", justifyContent: "space-around" }}>
+        {[
+          { icon: micOn ? "🎤" : "🔇", label: micOn ? "صوت" : "كتم", action: () => setMicOn(m => !m), active: micOn },
+          { icon: camOn ? "📷" : "📷", label: camOn ? "كاميرا" : "إيقاف", action: () => setCamOn(c => !c), active: camOn },
+          { icon: "✋", label: handRaised ? "خفّض يدك" : "ارفع يدك", action: () => setHandRaised(h => !h), active: !handRaised },
+        ].map((b, i) => (
+          <button key={i} onClick={b.action} style={{ background: b.active ? "#2C2C54" : COLORS.danger, border: "none", borderRadius: 12, padding: "10px 16px", cursor: "pointer", color: "#fff", fontSize: 12, fontFamily: "inherit" }}>
+            <div style={{ fontSize: 20 }}>{b.icon}</div>
+            <div>{b.label}</div>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ChatScreen({ userId }) {
+  const [msg, setMsg] = useState("");
+  const [msgs, setMsgs] = useState(CHAT);
+  const send = () => {
+    if (!msg.trim()) return;
+    setMsgs(m => [...m, { id: Date.now(), from: userId, text: msg, time: "الآن" }]);
+    setMsg("");
+  };
+  return (
+    <div style={{ display: "flex", flexDirection: "column", height: "calc(100vh - 70px)" }}>
+      <TopBar title="المحادثة مع أ. مصطفى" />
+      <div style={{ flex: 1, overflowY: "auto", padding: 14 }}>
+        {msgs.map(m => {
+          const mine = m.from === userId;
+          return (
+            <div key={m.id} style={{ display: "flex", justifyContent: mine ? "flex-start" : "flex-end", marginBottom: 10 }}>
+              <div style={{ maxWidth: "75%", background: mine ? COLORS.primary : "#fff", color: mine ? "#fff" : COLORS.text, padding: "10px 14px", borderRadius: mine ? "16px 16px 16px 4px" : "16px 16px 4px 16px", fontSize: 14, boxShadow: "0 2px 8px rgba(0,0,0,0.08)" }}>
+                <div>{m.text}</div>
+                <div style={{ fontSize: 10, opacity: 0.7, marginTop: 4, textAlign: "left" }}>{m.time}</div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div style={{ padding: "10px 14px", background: "#fff", borderTop: `1px solid ${COLORS.border}`, display: "flex", gap: 8 }}>
+        <input value={msg} onChange={e => setMsg(e.target.value)} onKeyDown={e => e.key === "Enter" && send()}
+          placeholder="اكتب رسالة..."
+          style={{ flex: 1, padding: "10px 14px", border: `1.5px solid ${COLORS.border}`, borderRadius: 20, fontSize: 14, fontFamily: "inherit" }} />
+        <Btn onClick={send}>إرسال</Btn>
+      </div>
+    </div>
+  );
+}
+
+// ─── Teacher App ──────────────────────────────────────────────────────────────
+
+function TeacherApp({ user, onLogout }) {
+  const [tab, setTab] = useState("home");
+  const [screen, setScreen] = useState(null);
+  const [screenData, setScreenData] = useState(null);
+  const notifs = NOTIFICATIONS[user.id] || [];
+  const unread = notifs.filter(n => !n.read).length;
+
+  const tabs = [
+    { id: "home", icon: "🏠", label: "الرئيسية" },
+    { id: "classes", icon: "🎓", label: "الفصول" },
+    { id: "homework", icon: "📝", label: "الواجبات" },
+    { id: "reports", icon: "🤖", label: "التقارير" },
+    { id: "sessions", icon: "🎥", label: "المحاضرات" },
+  ];
+
+  const openScreen = (name, data) => { setScreen(name); setScreenData(data); };
+  const goBack = () => { setScreen(null); setScreenData(null); };
+
+  if (screen === "create_hw") return <CreateHomeworkScreen onBack={goBack} />;
+  if (screen === "report") return <TeacherReportScreen hw={screenData} onBack={goBack} />;
+  if (screen === "class_detail") return <ClassDetailScreen cls={screenData} onBack={goBack} />;
+
+  return (
+    <div style={{ maxWidth: 430, margin: "0 auto", minHeight: "100vh", background: COLORS.bg, fontFamily: "'Segoe UI', Tahoma, sans-serif", direction: "rtl", paddingBottom: 70 }}>
+      {tab === "home" && <TeacherHome user={user} notifs={notifs} unread={unread} onLogout={onLogout} onOpenClass={(c) => openScreen("class_detail", c)} />}
+      {tab === "classes" && <TeacherClassesTab onOpen={(c) => openScreen("class_detail", c)} />}
+      {tab === "homework" && <TeacherHomeworkTab onCreate={() => openScreen("create_hw")} />}
+      {tab === "reports" && <TeacherReportsTab onView={(hw) => openScreen("report", hw)} />}
+      {tab === "sessions" && <TeacherSessionsTab />}
+
+      <div style={{ position: "fixed", bottom: 0, left: "50%", transform: "translateX(-50%)", width: "100%", maxWidth: 430, background: "#fff", borderTop: `1px solid ${COLORS.border}`, display: "flex", zIndex: 50 }}>
+        {tabs.map(t => (
+          <button key={t.id} onClick={() => setTab(t.id)} style={{ flex: 1, padding: "10px 4px", border: "none", background: "none", cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", gap: 2, color: tab === t.id ? COLORS.primary : COLORS.textMuted, borderTop: tab === t.id ? `3px solid ${COLORS.primary}` : "3px solid transparent" }}>
+            <span style={{ fontSize: 20 }}>{t.icon}</span>
+            <span style={{ fontSize: 10, fontWeight: 700 }}>{t.label}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function TeacherHome({ user, notifs, unread, onLogout, onOpenClass }) {
+  return (
+    <div>
+      <div style={{ background: `linear-gradient(135deg, #1A1A2E, ${COLORS.primary})`, padding: "20px 18px 30px", color: "#fff" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div>
+            <div style={{ fontSize: 13, opacity: 0.8 }}>لوحة المدرس 👨‍🏫</div>
+            <div style={{ fontSize: 20, fontWeight: 800 }}>{user.name}</div>
+          </div>
+          <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+            <div style={{ position: "relative" }}>
+              <span style={{ fontSize: 24 }}>🔔</span>
+              {unread > 0 && <span style={{ position: "absolute", top: -4, right: -4, background: COLORS.danger, color: "#fff", borderRadius: 10, fontSize: 10, padding: "1px 5px", fontWeight: 800 }}>{unread}</span>}
+            </div>
+            <button onClick={onLogout} style={{ background: "rgba(255,255,255,0.2)", border: "none", color: "#fff", padding: "4px 10px", borderRadius: 8, cursor: "pointer", fontSize: 12 }}>خروج</button>
+          </div>
+        </div>
+      </div>
+
+      <div style={{ padding: "16px 14px", marginTop: -16 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 14 }}>
+          {[
+            { icon: "👨‍🎓", label: "الطلاب", val: "2" },
+            { icon: "📝", label: "واجبات نشطة", val: "2" },
+            { icon: "🤖", label: "تقارير جديدة", val: "1" },
+            { icon: "🎥", label: "محاضرات قادمة", val: "1" },
+          ].map((s, i) => (
+            <Card key={i} style={{ marginBottom: 0, textAlign: "center" }}>
+              <div style={{ fontSize: 28 }}>{s.icon}</div>
+              <div style={{ fontSize: 24, fontWeight: 900, color: COLORS.primary }}>{s.val}</div>
+              <div style={{ fontSize: 11, color: COLORS.textMuted }}>{s.label}</div>
+            </Card>
+          ))}
+        </div>
+
+        <Card>
+          <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 10, color: COLORS.primary }}>🔔 الإشعارات</div>
+          {notifs.map(n => (
+            <div key={n.id} style={{ display: "flex", gap: 10, padding: "8px 0", borderBottom: `1px solid ${COLORS.border}`, opacity: n.read ? 0.6 : 1 }}>
+              <span style={{ fontSize: 20 }}>{n.icon}</span>
+              <div>
+                <div style={{ fontSize: 13, fontWeight: n.read ? 400 : 700 }}>{n.text}</div>
+                <div style={{ fontSize: 11, color: COLORS.textMuted }}>{n.time}</div>
+              </div>
+            </div>
+          ))}
+        </Card>
+
+        <Card>
+          <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 12 }}>👨‍🎓 الطلاب</div>
+          {[USERS.student1, USERS.student2].map(s => (
+            <div key={s.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 0", borderBottom: `1px solid ${COLORS.border}` }}>
+              <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                <div style={{ width: 36, height: 36, borderRadius: "50%", background: COLORS.primaryXLight, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18 }}>👤</div>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 14 }}>{s.name}</div>
+                  <div style={{ fontSize: 11, color: COLORS.textMuted }}>{s.id}</div>
+                </div>
+              </div>
+              <Badge color={COLORS.success}>نشط</Badge>
+            </div>
+          ))}
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+function TeacherClassesTab({ onOpen }) {
+  return (
+    <div>
+      <TopBar title="الفصول" />
+      <div style={{ padding: 14 }}>
+        {CLASSES.map(cls => {
+          const students = cls.students.map(sid => Object.values(USERS).find(u => u.id === sid)).filter(Boolean);
+          const hwCount = HOMEWORKS.filter(hw => cls.students.some(sid => sid in (hw.status || {}))).length;
+          return (
+            <div key={cls.id} onClick={() => onOpen(cls)}
+              style={{ background: "#fff", borderRadius: 16, marginBottom: 14, overflow: "hidden", boxShadow: "0 2px 12px rgba(27,79,138,0.08)", cursor: "pointer" }}>
+              <div style={{ background: cls.color, padding: "16px 18px", color: "#fff" }}>
+                <div style={{ fontWeight: 800, fontSize: 18 }}>{cls.name}</div>
+                <div style={{ fontSize: 13, opacity: 0.85, marginTop: 2 }}>{cls.level} • {cls.time}</div>
+              </div>
+              <div style={{ padding: "12px 18px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <span style={{ fontSize: 18 }}>👨‍🎓</span>
+                  <span style={{ fontSize: 14, fontWeight: 600 }}>{students.length} طلاب</span>
+                </div>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <span style={{ fontSize: 18 }}>📝</span>
+                  <span style={{ fontSize: 14, fontWeight: 600 }}>{hwCount} واجبات</span>
+                </div>
+                <div style={{ color: cls.color, fontWeight: 700, fontSize: 13 }}>تفاصيل ←</div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function ClassDetailScreen({ cls, onBack }) {
+  const [activeTab, setActiveTab] = useState("students");
+  const [chatStudent, setChatStudent] = useState(null);
+  const [broadcastMsg, setBroadcastMsg] = useState("");
+  const [broadcastSent, setBroadcastSent] = useState(false);
+
+  const students = cls.students.map(sid => Object.values(USERS).find(u => u.id === sid)).filter(Boolean);
+  const classHWs = HOMEWORKS.filter(hw => cls.students.some(sid => sid in (hw.status || {})));
+
+  if (chatStudent) return <TeacherStudentChat student={chatStudent} onBack={() => setChatStudent(null)} />;
+
+  return (
+    <div style={{ maxWidth: 430, margin: "0 auto", minHeight: "100vh", background: COLORS.bg, fontFamily: "'Segoe UI', Tahoma, sans-serif", direction: "rtl" }}>
+      <div style={{ background: cls.color, padding: "16px 18px 24px", color: "#fff", position: "relative" }}>
+        <button onClick={onBack} style={{ background: "none", border: "none", color: "#fff", fontSize: 20, cursor: "pointer", marginBottom: 8 }}>← رجوع</button>
+        <div style={{ fontWeight: 900, fontSize: 22 }}>{cls.name}</div>
+        <div style={{ fontSize: 13, opacity: 0.85 }}>{cls.level} • {cls.time}</div>
+      </div>
+
+      <div style={{ display: "flex", background: "#fff", borderBottom: `1px solid ${COLORS.border}`, position: "sticky", top: 0, zIndex: 10 }}>
+        {[
+          { id: "students", label: "👨‍🎓 الطلاب" },
+          { id: "homework", label: "📝 الواجبات" },
+          { id: "broadcast", label: "📢 رسالة جماعية" },
+        ].map(t => (
+          <button key={t.id} onClick={() => setActiveTab(t.id)} style={{
+            flex: 1, padding: "12px 4px", border: "none", background: "none", cursor: "pointer",
+            fontWeight: 700, fontSize: 12, fontFamily: "inherit",
+            color: activeTab === t.id ? cls.color : COLORS.textMuted,
+            borderBottom: activeTab === t.id ? `3px solid ${cls.color}` : "3px solid transparent",
+          }}>{t.label}</button>
+        ))}
+      </div>
+
+      <div style={{ padding: 14 }}>
+
+        {activeTab === "students" && (
+          <div>
+            {students.map(student => {
+              const hwDone = classHWs.filter(hw => hw.status[student.id] && hw.status[student.id] !== "pending").length;
+              const hwTotal = classHWs.length;
+              const pct = hwTotal > 0 ? Math.round((hwDone / hwTotal) * 100) : 0;
+              return (
+                <Card key={student.id}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12 }}>
+                    <div style={{ width: 46, height: 46, borderRadius: "50%", background: cls.color + "22", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22 }}>👤</div>
+                    <div style={{ flex: 1 }}>
+                      <div style={{ fontWeight: 800, fontSize: 16 }}>{student.name}</div>
+                      <div style={{ fontSize: 12, color: COLORS.textMuted }}>ID: {student.id}</div>
+                    </div>
+                    <Badge color={COLORS.success}>نشط</Badge>
+                  </div>
+
+                  <div style={{ marginBottom: 12 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 4 }}>
+                      <span style={{ color: COLORS.textMuted }}>إنجاز الواجبات</span>
+                      <span style={{ fontWeight: 700, color: pct >= 70 ? COLORS.success : COLORS.accent }}>{hwDone}/{hwTotal}</span>
+                    </div>
+                    <ProgressBar value={pct} color={pct >= 70 ? COLORS.success : COLORS.accent} />
+                  </div>
+
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <Btn small onClick={() => setChatStudent(student)} style={{ flex: 1 }}>💬 راسله</Btn>
+                    <Btn small variant="outline" style={{ flex: 1 }} onClick={() => setActiveTab("homework")}>📝 واجباته</Btn>
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+        )}
+
+        {activeTab === "homework" && (
+          <div>
+            {classHWs.length === 0 && (
+              <Card style={{ textAlign: "center", color: COLORS.textMuted }}>لا يوجد واجبات لهذا الفصل بعد</Card>
+            )}
+            {classHWs.map(hw => (
+              <Card key={hw.id}>
+                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
+                  <Badge color={hw.type === "recording" ? COLORS.primary : "#8E44AD"}>
+                    {hw.type === "recording" ? "🎙️ تسجيل" : "📋 MCQ"}
+                  </Badge>
+                  <div style={{ fontSize: 12, color: COLORS.textMuted }}>حتى {hw.deadline}</div>
+                </div>
+                <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 10 }}>{hw.title}</div>
+                {students.map(student => {
+                  const st = hw.status[student.id] || "pending";
+                  const stMap = { pending: { label: "لم يُسلَّم", color: COLORS.danger }, submitted: { label: "سُلِّم ✓", color: COLORS.accent }, graded: { label: "صُحِّح ✓", color: COLORS.success } };
+                  const s = stMap[st];
+                  return (
+                    <div key={student.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "7px 10px", background: COLORS.bg, borderRadius: 8, marginBottom: 6 }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        <span style={{ fontSize: 16 }}>👤</span>
+                        <span style={{ fontSize: 14, fontWeight: 600 }}>{student.name}</span>
+                      </div>
+                      <Badge color={s.color}>{s.label}</Badge>
+                    </div>
+                  );
+                })}
+              </Card>
+            ))}
+          </div>
+        )}
+
+        {activeTab === "broadcast" && (
+          <Card>
+            <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 4, color: cls.color }}>📢 إرسال رسالة للفصل كله</div>
+            <div style={{ fontSize: 13, color: COLORS.textMuted, marginBottom: 14 }}>
+              الرسالة هتوصل لـ {students.length} طلاب: {students.map(s => s.name).join("، ")}
+            </div>
+            {!broadcastSent ? (
+              <>
+                <textarea value={broadcastMsg} onChange={e => setBroadcastMsg(e.target.value)}
+                  placeholder="اكتب رسالتك هنا..."
+                  style={{ width: "100%", padding: "12px", border: `1.5px solid ${COLORS.border}`, borderRadius: 10, fontSize: 14, fontFamily: "inherit", minHeight: 100, resize: "none", boxSizing: "border-box", marginBottom: 12 }} />
+                <Btn onClick={() => { if (broadcastMsg.trim()) setBroadcastSent(true); }} style={{ width: "100%", background: cls.color }}>
+                  📤 إرسال للكل
+                </Btn>
+              </>
+            ) : (
+              <div style={{ textAlign: "center", padding: 20 }}>
+                <div style={{ fontSize: 40, marginBottom: 8 }}>✅</div>
+                <div style={{ fontWeight: 800, color: COLORS.success, marginBottom: 4 }}>تم الإرسال!</div>
+                <div style={{ fontSize: 13, color: COLORS.textMuted, marginBottom: 16 }}>الرسالة وصلت لجميع طلاب {cls.name}</div>
+                <Btn small variant="outline" onClick={() => { setBroadcastSent(false); setBroadcastMsg(""); }}>إرسال رسالة جديدة</Btn>
+              </div>
+            )}
+          </Card>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function TeacherStudentChat({ student, onBack }) {
+  const [msgs, setMsgs] = useState(STUDENT_CHATS[student.id] || []);
+  const [msg, setMsg] = useState("");
+  const send = () => {
+    if (!msg.trim()) return;
+    setMsgs(m => [...m, { id: Date.now(), from: "T001", text: msg, time: "الآن" }]);
+    setMsg("");
+  };
+  return (
+    <div style={{ maxWidth: 430, margin: "0 auto", minHeight: "100vh", background: COLORS.bg, fontFamily: "'Segoe UI', Tahoma, sans-serif", direction: "rtl", display: "flex", flexDirection: "column" }}>
+      <div style={{ background: COLORS.primary, color: "#fff", padding: "14px 18px", display: "flex", alignItems: "center", gap: 12 }}>
+        <button onClick={onBack} style={{ background: "none", border: "none", color: "#fff", fontSize: 20, cursor: "pointer" }}>←</button>
+        <div style={{ width: 36, height: 36, borderRadius: "50%", background: "rgba(255,255,255,0.2)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18 }}>👤</div>
+        <div>
+          <div style={{ fontWeight: 800 }}>{student.name}</div>
+          <div style={{ fontSize: 11, opacity: 0.8 }}>{student.id}</div>
+        </div>
+      </div>
+      <div style={{ flex: 1, overflowY: "auto", padding: 14 }}>
+        {msgs.map(m => {
+          const mine = m.from === "T001";
+          return (
+            <div key={m.id} style={{ display: "flex", justifyContent: mine ? "flex-start" : "flex-end", marginBottom: 10 }}>
+              <div style={{ maxWidth: "75%", background: mine ? COLORS.primary : "#fff", color: mine ? "#fff" : COLORS.text, padding: "10px 14px", borderRadius: mine ? "16px 16px 16px 4px" : "16px 16px 4px 16px", fontSize: 14, boxShadow: "0 2px 8px rgba(0,0,0,0.08)" }}>
+                <div>{m.text}</div>
+                <div style={{ fontSize: 10, opacity: 0.7, marginTop: 4 }}>{m.time}</div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div style={{ padding: "10px 14px", background: "#fff", borderTop: `1px solid ${COLORS.border}`, display: "flex", gap: 8 }}>
+        <input value={msg} onChange={e => setMsg(e.target.value)} onKeyDown={e => e.key === "Enter" && send()}
+          placeholder={`رسالة إلى ${student.name}...`}
+          style={{ flex: 1, padding: "10px 14px", border: `1.5px solid ${COLORS.border}`, borderRadius: 20, fontSize: 14, fontFamily: "inherit" }} />
+        <Btn onClick={send}>إرسال</Btn>
+      </div>
+    </div>
+  );
+}
+
+function TeacherHomeworkTab({ onCreate }) {
+  return (
+    <div>
+      <TopBar title="الواجبات" rightEl={<Btn small onClick={onCreate}>+ إنشاء</Btn>} />
+      <div style={{ padding: 14 }}>
+        {HOMEWORKS.map(hw => (
+          <Card key={hw.id}>
+            <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
+              <Badge color={hw.type === "recording" ? COLORS.primary : "#8E44AD"}>{hw.type === "recording" ? "🎙️ تسجيل" : "📋 MCQ"}</Badge>
+              <div style={{ fontSize: 12, color: COLORS.textMuted }}>حتى {hw.deadline}</div>
+            </div>
+            <div style={{ fontWeight: 800, fontSize: 16, marginBottom: 8 }}>{hw.title}</div>
+            <div style={{ display: "flex", gap: 8 }}>
+              {Object.entries(hw.status).map(([sid, st]) => {
+                const sName = USERS[Object.keys(USERS).find(k => USERS[k].id === sid)]?.name || sid;
+                const c = st === "pending" ? COLORS.danger : st === "submitted" ? COLORS.accent : COLORS.success;
+                return <Badge key={sid} color={c}>{sName}: {st === "pending" ? "لم يُسلَّم" : st === "submitted" ? "سُلِّم" : "صُحِّح"}</Badge>;
+              })}
+            </div>
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function TeacherReportsTab({ onView }) {
+  const recordingHWs = HOMEWORKS.filter(hw => hw.type === "recording" && hw.aiReport);
+  return (
+    <div>
+      <TopBar title="تقارير الـ AI" />
+      <div style={{ padding: 14 }}>
+        {recordingHWs.map(hw =>
+          Object.entries(hw.aiReport).map(([sid, report]) => {
+            const sName = USERS[Object.keys(USERS).find(k => USERS[k].id === sid)]?.name || sid;
+            const scoreColor = report.overall >= 80 ? COLORS.success : report.overall >= 60 ? COLORS.accent : COLORS.danger;
+            return (
+              <Card key={`${hw.id}-${sid}`}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 10 }}>
+                  <div>
+                    <div style={{ fontWeight: 800, fontSize: 15 }}>{hw.title}</div>
+                    <div style={{ fontSize: 13, color: COLORS.textMuted }}>الطالب: {sName}</div>
+                  </div>
+                  <div style={{ fontSize: 28, fontWeight: 900, color: scoreColor }}>{report.overall}<span style={{ fontSize: 12 }}>/100</span></div>
+                </div>
+                <div style={{ marginBottom: 10 }}>
+                  {[{ l: "نطق", k: "pronunciation" }, { l: "طلاقة", k: "fluency" }, { l: "دقة", k: "accuracy" }].map(({ l, k }) => (
+                    <div key={k} style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
+                      <span style={{ fontSize: 12, width: 40 }}>{l}</span>
+                      <div style={{ flex: 1 }}><ProgressBar value={report[k]} color={scoreColor} /></div>
+                      <span style={{ fontSize: 12, fontWeight: 700, color: scoreColor, width: 30 }}>{report[k]}%</span>
+                    </div>
+                  ))}
+                </div>
+                <Btn small onClick={() => onView(hw)}>مراجعة التقرير الكامل</Btn>
+              </Card>
+            );
+          })
+        )}
+      </div>
+    </div>
+  );
+}
+
+function TeacherReportScreen({ hw, onBack }) {
+  const report = Object.values(hw.aiReport)[0];
+  const sid = Object.keys(hw.aiReport)[0];
+  const sName = USERS[Object.keys(USERS).find(k => USERS[k].id === sid)]?.name || sid;
+  const [comment, setComment] = useState("");
+  const [approved, setApproved] = useState(false);
+  const scoreColor = s => s >= 80 ? COLORS.success : s >= 60 ? COLORS.accent : COLORS.danger;
+
+  return (
+    <div style={{ maxWidth: 430, margin: "0 auto", minHeight: "100vh", background: COLORS.bg, fontFamily: "'Segoe UI', Tahoma, sans-serif", direction: "rtl" }}>
+      <TopBar title="مراجعة تقرير الـ AI" onBack={onBack} />
+      <div style={{ padding: 16 }}>
+        <Card style={{ background: COLORS.primaryXLight }}>
+          <div style={{ fontWeight: 800, fontSize: 16, marginBottom: 2 }}>{hw.title}</div>
+          <div style={{ color: COLORS.textMuted, fontSize: 13 }}>الطالب: {sName}</div>
+        </Card>
+
+        <Card>
+          <div style={{ textAlign: "center", marginBottom: 16 }}>
+            <div style={{ fontSize: 48, fontWeight: 900, color: scoreColor(report.overall) }}>{report.overall}</div>
+            <div style={{ fontSize: 14, color: COLORS.textMuted }}>التقييم الإجمالي من 100</div>
+          </div>
+          {[{ l: "النطق", k: "pronunciation" }, { l: "الطلاقة", k: "fluency" }, { l: "الدقة", k: "accuracy" }].map(({ l, k }) => (
+            <div key={k} style={{ marginBottom: 12 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
+                <span style={{ fontSize: 14, fontWeight: 600 }}>{l}</span>
+                <span style={{ fontWeight: 800, color: scoreColor(report[k]) }}>{report[k]}%</span>
+              </div>
+              <ProgressBar value={report[k]} color={scoreColor(report[k])} />
+            </div>
+          ))}
+        </Card>
+
+        <Card>
+          <div style={{ fontWeight: 700, marginBottom: 8 }}>💡 ملاحظات الـ AI:</div>
+          {report.suggestions.map((s, i) => (
+            <div key={i} style={{ display: "flex", gap: 8, marginBottom: 6, fontSize: 13 }}>
+              <span>•</span><span>{s}</span>
+            </div>
+          ))}
+        </Card>
+
+        <Card>
+          <div style={{ fontWeight: 700, marginBottom: 8 }}>✍️ تعليق المدرس:</div>
+          <textarea value={comment} onChange={e => setComment(e.target.value)}
+            placeholder="أضف تعليقك هنا..."
+            style={{ width: "100%", padding: "10px 12px", border: `1.5px solid ${COLORS.border}`, borderRadius: 10, fontSize: 14, fontFamily: "inherit", minHeight: 80, resize: "none", boxSizing: "border-box" }} />
+          {!approved
+            ? <Btn variant="success" onClick={() => setApproved(true)} style={{ width: "100%", marginTop: 10 }}>✅ اعتماد التقرير وإرساله للطالب</Btn>
+            : <div style={{ textAlign: "center", color: COLORS.success, fontWeight: 800, marginTop: 10 }}>✅ تم اعتماد التقرير وإرساله!</div>
+          }
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+function CreateHomeworkScreen({ onBack }) {
+  const [type, setType] = useState("recording");
+  const [title, setTitle] = useState("");
+  const [script, setScript] = useState("");
+  const [deadline, setDeadline] = useState("");
+  const [questions, setQuestions] = useState([{ q: "", options: ["", "", "", ""], correct: 0 }]);
+  const [created, setCreated] = useState(false);
+
+  if (created) {
+    return (
+      <div style={{ maxWidth: 430, margin: "0 auto", minHeight: "100vh", background: COLORS.bg, fontFamily: "'Segoe UI', Tahoma, sans-serif", direction: "rtl" }}>
+        <TopBar title="إنشاء واجب" onBack={onBack} />
+        <div style={{ padding: 30, textAlign: "center" }}>
+          <div style={{ fontSize: 64, marginBottom: 16 }}>✅</div>
+          <div style={{ fontWeight: 800, fontSize: 20, color: COLORS.success, marginBottom: 8 }}>تم إنشاء الواجب!</div>
+          <div style={{ color: COLORS.textMuted, marginBottom: 24 }}>تم إرسال إشعار للطلاب</div>
+          <Btn onClick={onBack}>العودة للواجبات</Btn>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ maxWidth: 430, margin: "0 auto", minHeight: "100vh", background: COLORS.bg, fontFamily: "'Segoe UI', Tahoma, sans-serif", direction: "rtl" }}>
+      <TopBar title="إنشاء واجب جديد" onBack={onBack} />
+      <div style={{ padding: 16 }}>
+        <Card>
+          <div style={{ fontWeight: 700, marginBottom: 10 }}>نوع الواجب</div>
+          <div style={{ display: "flex", gap: 10 }}>
+            {[{ v: "recording", l: "🎙️ تسجيل" }, { v: "mcq", l: "📋 اختيار متعدد" }].map(({ v, l }) => (
+              <button key={v} onClick={() => setType(v)} style={{ flex: 1, padding: "10px", border: `2px solid ${type === v ? COLORS.primary : COLORS.border}`, borderRadius: 10, background: type === v ? COLORS.primaryXLight : "#fff", fontWeight: 700, color: type === v ? COLORS.primary : COLORS.text, cursor: "pointer", fontFamily: "inherit", fontSize: 13 }}>{l}</button>
+            ))}
+          </div>
+        </Card>
+
+        <Card>
+          <div style={{ fontWeight: 700, marginBottom: 6 }}>عنوان الواجب</div>
+          <input value={title} onChange={e => setTitle(e.target.value)} placeholder="مثال: نطق حرف R"
+            style={{ width: "100%", padding: "10px 12px", border: `1.5px solid ${COLORS.border}`, borderRadius: 10, fontSize: 14, fontFamily: "inherit", boxSizing: "border-box" }} />
+        </Card>
+
+        {type === "recording" && (
+          <Card>
+            <div style={{ fontWeight: 700, marginBottom: 6 }}>النص (Script)</div>
+            <textarea value={script} onChange={e => setScript(e.target.value)} placeholder="اكتب النص اللي الطالب هيقرأه..."
+              style={{ width: "100%", padding: "10px 12px", border: `1.5px solid ${COLORS.border}`, borderRadius: 10, fontSize: 14, fontFamily: "inherit", minHeight: 80, resize: "none", boxSizing: "border-box", direction: "ltr" }} />
+            <Btn small variant="outline" style={{ marginTop: 8 }}>📎 رفع تسجيل مرجعي (اختياري)</Btn>
+          </Card>
+        )}
+
+        {type === "mcq" && (
+          <Card>
+            <div style={{ fontWeight: 700, marginBottom: 10 }}>الأسئلة</div>
+            {questions.map((q, qi) => (
+              <div key={qi} style={{ marginBottom: 16, padding: 12, background: COLORS.primaryXLight, borderRadius: 10 }}>
+                <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>سؤال {qi + 1}</div>
+                <input value={q.q} onChange={e => { const qs = [...questions]; qs[qi].q = e.target.value; setQuestions(qs); }}
+                  placeholder="اكتب السؤال..."
+                  style={{ width: "100%", padding: "8px 10px", border: `1px solid ${COLORS.border}`, borderRadius: 8, fontSize: 13, fontFamily: "inherit", marginBottom: 8, boxSizing: "border-box", direction: "ltr" }} />
+                {q.options.map((opt, oi) => (
+                  <div key={oi} style={{ display: "flex", gap: 6, marginBottom: 4 }}>
+                    <input type="radio" checked={q.correct === oi} onChange={() => { const qs = [...questions]; qs[qi].correct = oi; setQuestions(qs); }} />
+                    <input value={opt} onChange={e => { const qs = [...questions]; qs[qi].options[oi] = e.target.value; setQuestions(qs); }}
+                      placeholder={`خيار ${oi + 1}`}
+                      style={{ flex: 1, padding: "6px 8px", border: `1px solid ${COLORS.border}`, borderRadius: 6, fontSize: 12, fontFamily: "inherit", direction: "ltr" }} />
+                  </div>
+                ))}
+              </div>
+            ))}
+            <Btn small variant="outline" onClick={() => setQuestions(q => [...q, { q: "", options: ["", "", "", ""], correct: 0 }])}>+ إضافة سؤال</Btn>
+          </Card>
+        )}
+
+        <Card>
+          <div style={{ fontWeight: 700, marginBottom: 6 }}>الموعد النهائي</div>
+          <input type="date" value={deadline} onChange={e => setDeadline(e.target.value)}
+            style={{ width: "100%", padding: "10px 12px", border: `1.5px solid ${COLORS.border}`, borderRadius: 10, fontSize: 14, fontFamily: "inherit", boxSizing: "border-box" }} />
+        </Card>
+
+        <Btn onClick={() => setCreated(true)} style={{ width: "100%" }} variant="success">إرسال الواجب 📤</Btn>
+      </div>
+    </div>
+  );
+}
+
+function TeacherSessionsTab() {
+  const [creating, setCreating] = useState(false);
+  const [sessionTitle, setSessionTitle] = useState("");
+  const [sessionDate, setSessionDate] = useState("");
+  const [sessionTime, setSessionTime] = useState("");
+
+  return (
+    <div>
+      <TopBar title="المحاضرات الأونلاين" rightEl={<Btn small onClick={() => setCreating(true)}>+ جديد</Btn>} />
+      <div style={{ padding: 14 }}>
+        {creating && (
+          <Card style={{ background: COLORS.accentLight, marginBottom: 16 }}>
+            <div style={{ fontWeight: 800, marginBottom: 12, color: COLORS.accent }}>📅 جدولة محاضرة جديدة</div>
+            <input value={sessionTitle} onChange={e => setSessionTitle(e.target.value)} placeholder="عنوان المحاضرة"
+              style={{ width: "100%", padding: "8px 12px", border: `1.5px solid ${COLORS.border}`, borderRadius: 8, fontSize: 14, fontFamily: "inherit", marginBottom: 8, boxSizing: "border-box" }} />
+            <input type="date" value={sessionDate} onChange={e => setSessionDate(e.target.value)}
+              style={{ width: "100%", padding: "8px 12px", border: `1.5px solid ${COLORS.border}`, borderRadius: 8, fontSize: 14, fontFamily: "inherit", marginBottom: 8, boxSizing: "border-box" }} />
+            <input type="time" value={sessionTime} onChange={e => setSessionTime(e.target.value)}
+              style={{ width: "100%", padding: "8px 12px", border: `1.5px solid ${COLORS.border}`, borderRadius: 8, fontSize: 14, fontFamily: "inherit", marginBottom: 12, boxSizing: "border-box" }} />
+            <div style={{ display: "flex", gap: 8 }}>
+              <Btn small variant="success" onClick={() => setCreating(false)}>✅ جدولة وإرسال إشعار</Btn>
+              <Btn small variant="outline" onClick={() => setCreating(false)}>إلغاء</Btn>
+            </div>
+          </Card>
+        )}
+        {SESSIONS.map(s => (
+          <Card key={s.id}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+              <div>
+                <div style={{ fontWeight: 800, fontSize: 15 }}>{s.title}</div>
+                <div style={{ fontSize: 12, color: COLORS.textMuted, marginTop: 4 }}>{s.date} • {s.time} • {s.duration}</div>
+              </div>
+              <Badge color={s.status === "upcoming" ? COLORS.success : COLORS.textMuted}>{s.status === "upcoming" ? "قادمة" : "مسجلة"}</Badge>
+            </div>
+            <div style={{ marginTop: 10, display: "flex", gap: 8 }}>
+              {s.status === "upcoming" && <Btn small>🚀 ابدأ المحاضرة</Btn>}
+              {s.status === "recorded" && <Btn small variant="outline">▶ مشاهدة التسجيل</Btn>}
+            </div>
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ─── Root ─────────────────────────────────────────────────────────────────────
+
+export default function App() {
+  const [user, setUser] = useState(null);
+  if (!user) return <LoginScreen onLogin={setUser} />;
+  if (user.role === "student") return <StudentApp user={user} onLogout={() => setUser(null)} />;
+  if (user.role === "teacher") return <TeacherApp user={user} onLogout={() => setUser(null)} />;
+  return <div>غير معروف</div>;
+}
